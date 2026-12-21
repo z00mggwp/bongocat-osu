@@ -1,0 +1,66 @@
+name: Build
+
+on:
+  push:
+    branches: [master, work]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libsfml-dev libxdo-dev libsdl2-dev libxrandr-dev xvfb xdotool imagemagick xfonts-base xfonts-75dpi > /dev/null
+      - run: cmake -B build && cmake --build build -j4 && ctest --test-dir build --output-on-failure
+      - run: bash tests/screen.sh build/bongo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory bongocat-osu
+          Copy-Item build/Release/bongo.exe, LICENSE, README.md bongocat-osu
+          Copy-Item -Recurse img, font bongocat-osu
+          Compress-Archive bongocat-osu bongocat-osu-windows.zip
+      - name: Start it, with a very long title in front
+        shell: pwsh
+        run: ./tests/start.ps1 bongocat-osu/bongo.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            bongocat-osu-windows.zip
+            windows.png
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - run: |
+          sha256sum bongocat-osu-windows.zip | tee SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" bongocat-osu-windows.zip SHA256SUMS.txt --title "bongocat-osu ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,5 +1,4 @@
 #pragma once
-#define BONGO_KEYPRESS_THRESHOLD 0
 #define WINDOW_WIDTH 612
 #define WINDOW_HEIGHT 352
 #define MAX_FRAMERATE 60
@@ -18,8 +17,9 @@
 
 #include <SFML/Graphics.hpp>
 #include "json/json.h"
+#include "keys.hpp"
 
-extern sf::RenderWindow window;
+sf::RenderWindow &get_window();
 
 namespace data {
 extern Json::Value cfg;
@@ -29,12 +29,19 @@ void error_msg(std::string error, std::string title);
 bool init();
 
 sf::Texture &load_texture(std::string path);
+
+// Pictures have to go before SFML does
+void cleanup();
 }; // namespace data
 
 namespace input {
 bool init();
 
+// Reads the settings again
+void load_config();
+
 bool is_pressed(int key_code);
+bool is_any_pressed(const Json::Value &key_codes);
 
 bool is_joystick_connected();
 bool is_joystick_pressed(int key_code);

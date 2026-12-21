@@ -5,8 +5,6 @@ struct key {
     Json::Value key_value;
     Json::Value joy_value;
     sf::Sprite sprite;
-    bool status;
-    double timer;
 
     key(Json::Value _key_value) {
         sprite = sf::Sprite();
@@ -14,31 +12,27 @@ struct key {
             key_value = _key_value["keyCodes"];
         } else {
             data::error_msg("Custom keyCodes values is not set correctly", "Error reading configs");
-            throw;
+            throw std::runtime_error("config");
         }
         if (_key_value.isMember("image") && _key_value["image"].isString()) {
             sprite = sf::Sprite();
             sprite.setTexture(data::load_texture(_key_value["image"].asString()));
         } else {
             data::error_msg("Custom image path is not set correctly", "Error reading configs");
-            throw;
+            throw std::runtime_error("config");
         }
         if (_key_value.isMember("joyCodes")) {
             if (!_key_value["joyCodes"].isArray()) {
                 data::error_msg("Custom joyCodes values is not set correctly", "Error reading configs");
-                throw;
+                throw std::runtime_error("config");
             }
             joy_value = _key_value["joyCodes"];
         }
-        status = false;
-        timer = -1;
     }
 
     bool is_pressed() {
-        for (Json::Value &v : key_value) {
-            if (input::is_pressed(v.asInt())) {
-                return true;
-            }
+        if (input::is_any_pressed(key_value)) {
+            return true;
         }
 
         if (input::is_joystick_connected()) {
@@ -53,69 +47,46 @@ struct key {
     }
 
     void draw() {
-        window.draw(sprite);
-        timer = clock();
+        get_window().draw(sprite);
     }
 };
 
 struct key_container {
     std::vector<key> keys;
     sf::Sprite default_sprite;
-    int key_state;
+    ::keys::Order order;
 
     key_container(Json::Value key_container_value) {
-        key_state = -1;
         if (key_container_value.isObject()) {
             if (!key_container_value.isMember("defaultImage")
                 || !key_container_value["defaultImage"].isString()
                 || !key_container_value.isMember("keys")
                 || !key_container_value["keys"].isArray()) {
                 data::error_msg("Key container's object error", "Error reading configs");
-                throw;
+                throw std::runtime_error("config");
             } else {
                 default_sprite = sf::Sprite();
                 default_sprite.setTexture(data::load_texture(key_container_value["defaultImage"].asString()));
                 for (Json::Value &child_key : key_container_value["keys"]) {
                     keys.push_back(key(child_key));
                 }
+                order = ::keys::Order(keys.size());
             }
         } else {
             data::error_msg("Key container must be an object", "Error reading configs");
-            throw;
+            throw std::runtime_error("config");
         }
     }
 
     void draw() {
-        bool is_any_key_pressed = false;
-        for (int i = 0; i < keys.size(); i++) {
-            key& current_key = keys[i];
-            if (current_key.is_pressed()) {
-                is_any_key_pressed = true;
-                if (!current_key.status) {
-                    key_state = i;
-                    current_key.status = true;
-                }
-            } else {
-                current_key.status = false;
-            }
+        for (size_t i = 0; i < keys.size(); i++) {
+            order.set(i, keys[i].is_pressed());
         }
-        if (!is_any_key_pressed) {
-            key_state = -1;
-            window.draw(default_sprite);
-        }
-        if (key_state > -1) {
-            key& on_key = keys[key_state];
-            double last_press = -1;
-            for (int i = 0; i < (int)keys.size(); i++) {
-                if (i != key_state) {
-                    last_press = std::max(last_press, keys[i].timer);
-                }
-            }
-            if ((clock() - last_press) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-                on_key.draw();
-            } else {
-                window.draw(default_sprite);
-            }
+        int current = order.current();
+        if (current < 0) {
+            get_window().draw(default_sprite);
+        } else {
+            keys[current].draw();
         }
     }
 };
@@ -124,7 +95,8 @@ std::vector<key_container> key_containers;
 sf::Sprite bg, mouse;
 
 bool is_mouse, is_mouse_on_top;
-int offset_x, offset_y, scale;
+int offset_x, offset_y;
+double scale;
 int paw_r, paw_g, paw_b, paw_a;
 int paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a;
 
@@ -140,7 +112,7 @@ bool init() {
             data::error_msg("Custom background not found", "Error reading config");
             return false;
         }
-        bg.setTexture(data::load_texture(custom["background"].asString()));
+        bg.setTexture(data::load_texture(custom["background"].asString()), true);
 
         is_mouse = custom["mouse"].asBool();
         if (is_mouse) {
@@ -164,7 +136,8 @@ bool init() {
                 data::error_msg("Mouse image not found", "Error reading config");
                 return false;
             }
-            mouse.setTexture(data::load_texture(custom["mouseImage"].asString()));
+            mouse.setTexture(data::load_texture(custom["mouseImage"].asString()), true);
+            mouse.setScale(scale, scale);
         }
     } catch (...) {
         return false;
@@ -173,7 +146,7 @@ bool init() {
 }
 
 void draw() {
-    window.draw(bg);
+    get_window().draw(bg);
 
     if (is_mouse) {
         // initializing pss and pss2 (kuvster's magic)
@@ -251,7 +224,7 @@ void draw() {
 
         // drawing mouse on top
         if (is_mouse_on_top) {
-            window.draw(mouse);
+            get_window().draw(mouse);
         }
 
         // drawing arms
@@ -262,7 +235,7 @@ void draw() {
             fill[i].color = sf::Color(paw_r, paw_g, paw_b, paw_a);
             fill[i + 1].color = sf::Color(paw_r, paw_g, paw_b, paw_a);
         }
-        window.draw(fill);
+        get_window().draw(fill);
 
         // drawing first arm arc
         int shad = paw_edge_a / 3;
@@ -271,7 +244,7 @@ void draw() {
         sf::CircleShape circ(width / 2);
         circ.setFillColor(sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad));
         circ.setPosition(pss2[0] - width / 2, pss2[1] - width / 2);
-        window.draw(circ);
+        get_window().draw(circ);
         for (int i = 0; i < 50; i += 2) {
             double vec0 = pss2[i] - pss2[i + 2];
             double vec1 = pss2[i + 1] - pss2[i + 3];
@@ -289,10 +262,10 @@ void draw() {
         edge[50].position = sf::Vector2f(pss2[50] - vec1 / dist * width / 2, pss2[51] + vec0 / dist * width / 2);
         edge[50].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad);
         edge[51].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad);
-        window.draw(edge);
+        get_window().draw(edge);
         circ.setRadius(width / 2);
         circ.setPosition(pss2[50] - width / 2, pss2[51] - width / 2);
-        window.draw(circ);
+        get_window().draw(circ);
 
         // drawing second arm arc
         sf::VertexArray edge2(sf::TriangleStrip, 52);
@@ -300,7 +273,7 @@ void draw() {
         sf::CircleShape circ2(width / 2);
         circ2.setFillColor(sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a));
         circ2.setPosition(pss2[0] - width / 2, pss2[1] - width / 2);
-        window.draw(circ2);
+        get_window().draw(circ2);
         for (int i = 0; i < 50; i += 2) {
             vec0 = pss2[i] - pss2[i + 2];
             vec1 = pss2[i + 1] - pss2[i + 3];
@@ -318,10 +291,10 @@ void draw() {
         edge2[50].position = sf::Vector2f(pss2[50] - vec1 / dist * width / 2, pss2[51] + vec0 / dist * width / 2);
         edge2[50].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a);
         edge2[51].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a);
-        window.draw(edge2);
+        get_window().draw(edge2);
         circ2.setRadius(width / 2);
         circ2.setPosition(pss2[50] - width / 2, pss2[51] - width / 2);
-        window.draw(circ2);
+        get_window().draw(circ2);
     }
 
     for (key_container& current : key_containers) {
@@ -330,7 +303,7 @@ void draw() {
 
     // drawing mouse at the bottom
     if (is_mouse && !is_mouse_on_top) {
-        window.draw(mouse);
+        get_window().draw(mouse);
     }
 }
 }; // namespace custom

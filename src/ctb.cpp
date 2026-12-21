@@ -4,11 +4,7 @@ namespace ctb {
 Json::Value left_key_value, right_key_value, dash_key_value;
 sf::Sprite bg, mid, left, right, dash, up;
 
-int key_state = 0;
-bool left_key_state = false;
-bool right_key_state = false;
-double timer_left_key = -1;
-double timer_right_key = -1;
+keys::Order order(2); // left, right
 
 bool init() {
     // getting configs
@@ -41,71 +37,33 @@ bool init() {
 }
 
 void draw() {
-    window.draw(bg);
+    get_window().draw(bg);
     
     // drawing left-right keypresses
-    bool left_key = false;
-    for (Json::Value &v : left_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            left_key = true;
-            break;
-        }
-    }
-    if (left_key) {
-        if (!left_key_state) {
-            key_state = 1;
-            left_key_state = true;
-        }
-    } else {
-        left_key_state = false;
-    }
+    order.set(0, input::is_any_pressed(left_key_value));
+    order.set(1, input::is_any_pressed(right_key_value));
 
-    bool right_key = false;
-    for (Json::Value &v : right_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            right_key = true;
-            break;
-        }
-    }
-    if (right_key) {
-        if (!right_key_state) {
-            key_state = 2;
-            right_key_state = true;
-        }
-    } else {
-        right_key_state = false;
-    }
-
-    if (!left_key_state && !right_key_state) {
-        key_state = 0;
-        window.draw(mid);
-    }
-    if (key_state == 1) {
-        if ((clock() - timer_right_key) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-            window.draw(left);
-            timer_left_key = clock();
-        } else {
-            window.draw(mid);
-        }
-    } else if (key_state == 2) {
-        if ((clock() - timer_left_key) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-            window.draw(right);
-            timer_right_key = clock();
-        } else {
-            window.draw(mid);
-        }
+    switch (order.current()) {
+    case 0:
+        get_window().draw(left);
+        break;
+    case 1:
+        get_window().draw(right);
+        break;
+    default:
+        get_window().draw(mid);
     }
 
     bool is_dash = false;
     for (Json::Value &v : dash_key_value) {
         if (input::is_pressed(v.asInt())) {
-            window.draw(dash);
+            get_window().draw(dash);
             is_dash = true;
             break;
         }
     }
     if (!is_dash) {
-        window.draw(up);
+        get_window().draw(up);
     }
 }
 }; // namespace ctb

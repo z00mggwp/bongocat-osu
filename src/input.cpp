@@ -66,6 +66,15 @@ static int _XlibErrorHandler(Display *display, XErrorEvent *event) {
 
 int INPUT_KEY_TABLE[TOTAl_INPUT_TABLE_SIZE];
 
+void load_config() {
+    is_letterbox = data::cfg["resolution"]["letterboxing"].asBool();
+    osu_x = data::cfg["resolution"]["width"].asInt();
+    osu_y = data::cfg["resolution"]["height"].asInt();
+    osu_h = data::cfg["resolution"]["horizontalPosition"].asInt();
+    osu_v = data::cfg["resolution"]["verticalPosition"].asInt();
+    is_left_handed = data::cfg["decoration"]["leftHanded"].asBool();
+}
+
 bool init() {
     for (int i = 0; i < TOTAl_INPUT_TABLE_SIZE; i++) {
         if (i >= 48 && i <= 57) {           // number
@@ -121,12 +130,7 @@ bool init() {
     INPUT_KEY_TABLE[19] = (int)sf::Keyboard::Key::Pause;
     INPUT_KEY_TABLE[189] = (int)sf::Keyboard::Key::Dash;
 
-    is_letterbox = data::cfg["resolution"]["letterboxing"].asBool();
-    osu_x = data::cfg["resolution"]["width"].asInt();
-    osu_y = data::cfg["resolution"]["height"].asInt();
-    osu_h = data::cfg["resolution"]["horizontalPosition"].asInt();
-    osu_v = data::cfg["resolution"]["verticalPosition"].asInt();
-    is_left_handed = data::cfg["decoration"]["leftHanded"].asBool();
+    load_config();
 
 #if defined(__unix__) || defined(__unix)
     // Set x11 error handler
@@ -190,7 +194,7 @@ sf::Keyboard::Key ascii_to_key(int key_code) {
 // for some special cases of num dot and such
 bool is_pressed_fallback(int key_code) {
 #if defined(__unix__) || defined(__unix) // code snippet from SFML
-    KeyCode keycode = XKeysymToKeycode(dpy, key_code);
+    KeyCode keycode = XKeysymToKeycode(dpy, key_code == 20 ? XK_Caps_Lock : key_code == 110 ? XK_KP_Decimal : key_code);
     if (keycode != 0) {
         char keys[32];
         XQueryKeymap(dpy, keys);
@@ -205,12 +209,24 @@ bool is_pressed_fallback(int key_code) {
 }
 
 bool is_pressed(int key_code) {
+    // mouse buttons
+    switch (key_code) {
+    case 1: return sf::Mouse::isButtonPressed(sf::Mouse::Left);
+    case 2: return sf::Mouse::isButtonPressed(sf::Mouse::Right);
+    case 4: return sf::Mouse::isButtonPressed(sf::Mouse::Middle);
+    case 5: return sf::Mouse::isButtonPressed(sf::Mouse::XButton1);
+    case 6: return sf::Mouse::isButtonPressed(sf::Mouse::XButton2);
+    }
+
     if (key_code == 16) {
         return sf::Keyboard::isKeyPressed(sf::Keyboard::LShift)
             || sf::Keyboard::isKeyPressed(sf::Keyboard::RShift);
     } else if (key_code == 17) {
         return sf::Keyboard::isKeyPressed(sf::Keyboard::LControl)
             || sf::Keyboard::isKeyPressed(sf::Keyboard::RControl);
+    } else if (key_code == 18) {
+        return sf::Keyboard::isKeyPressed(sf::Keyboard::LAlt)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::RAlt);
     } else {
         sf::Keyboard::Key selected = ascii_to_key(key_code);
         if (selected != sf::Keyboard::Key::Unknown) {
@@ -219,6 +235,15 @@ bool is_pressed(int key_code) {
             return is_pressed_fallback(key_code);
         }
     }
+}
+
+bool is_any_pressed(const Json::Value &key_codes) {
+    for (const Json::Value &v : key_codes) {
+        if (is_pressed(v.asInt())) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool is_joystick_connected() {
@@ -454,12 +479,15 @@ std::pair<double, double> get_xy() {
     // getting device resolution
     double letter_x, letter_y, s_height, s_width;
 
+    bool is_osu = false;
     HWND handle = GetForegroundWindow();
     if (handle) {
-        TCHAR w_title[256];
-        GetWindowText(handle, w_title, GetWindowTextLength(handle));
+        // A title can be longer than this, for example of a web page. The rest is left out.
+        char w_title[256] = "";
+        GetWindowTextA(handle, w_title, sizeof(w_title));
         std::string title = w_title;
         if (title.find("osu!") == 0) {
+            is_osu = true;
             RECT oblong;
             GetWindowRect(handle, &oblong);
             s_height = osu_y * 0.8;
@@ -485,10 +513,18 @@ std::pair<double, double> get_xy() {
         letter_x = 0;
         letter_y = 0;
     }
-    double x, y;
+    double x = 0, y = 0;
     POINT point;
     if (GetCursorPos(&point)) {
-        if (!is_letterbox) {
+        MONITORINFO screen;
+        screen.cbSize = sizeof(screen);
+        if (!is_osu && GetMonitorInfo(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &screen)) {
+            // any size and position, also left of the main screen
+            letter_x = screen.rcMonitor.left;
+            letter_y = screen.rcMonitor.top;
+            s_width = screen.rcMonitor.right - screen.rcMonitor.left;
+            s_height = screen.rcMonitor.bottom - screen.rcMonitor.top;
+        } else if (!is_letterbox) {
             letter_x = floor(1.0 * point.x / osu_x) * osu_x;
             letter_y = floor(1.0 * point.y / osu_y) * osu_y;
         }
@@ -512,8 +548,8 @@ std::pair<double, double> get_xy() {
 void drawDebugPanel() {
     if (!is_joystick_connected()) {
         debugText.setString("No joystick found...");
-        window.draw(debugBackground);
-        window.draw(debugText);
+        get_window().draw(debugBackground);
+        get_window().draw(debugText);
         return;
     }
 
@@ -576,13 +612,14 @@ void drawDebugPanel() {
 
     debugText.setString(result.str());
 
-    window.draw(debugBackground);
-    window.draw(debugText);
+    get_window().draw(debugBackground);
+    get_window().draw(debugText);
 }
 
 void cleanup() {
+    debugFont = sf::Font();
 #if defined(__unix__) || defined(__unix)
-    delete xdo;
+    xdo_free(xdo);
     XCloseDisplay(dpy);
 #endif
 }

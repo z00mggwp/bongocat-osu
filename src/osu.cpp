@@ -9,17 +9,11 @@ double scale;
 bool is_mouse, is_left_handed, is_enable_toggle_smoke;
 sf::Sprite bg, up, left, right, device, smoke, wave;
 
-int key_state = 0;
+keys::Order order(3); // left, right, wave
 
-bool left_key_state = false;
-bool right_key_state = false;
-bool wave_key_state = false;
 bool previous_smoke_key_state = false;
 bool current_smoke_key_state = false;
 bool is_toggle_smoke = false;
-double timer_left_key = -1;
-double timer_right_key = -1;
-double timer_wave_key = -1;
 
 bool init() {
     // getting configs
@@ -91,7 +85,7 @@ bool init() {
 }
 
 void draw() {
-    window.draw(bg);
+    get_window().draw(bg);
 
     // initializing pss and pss2 (kuvster's magic)
     Json::Value paw_draw_info = data::cfg["mousePaw"];
@@ -168,7 +162,7 @@ void draw() {
 
     // drawing mouse
     if (is_mouse) {
-        window.draw(device);
+        get_window().draw(device);
     }
 
     // drawing arms
@@ -179,7 +173,7 @@ void draw() {
         fill[i].color = sf::Color(paw_r, paw_g, paw_b, paw_a);
         fill[i + 1].color = sf::Color(paw_r, paw_g, paw_b, paw_a);
     }
-    window.draw(fill);
+    get_window().draw(fill);
 
     // drawing first arm arc
     int shad = paw_edge_a / 3;
@@ -188,7 +182,7 @@ void draw() {
     sf::CircleShape circ(width / 2);
     circ.setFillColor(sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad));
     circ.setPosition(pss2[0] - width / 2, pss2[1] - width / 2);
-    window.draw(circ);
+    get_window().draw(circ);
     for (int i = 0; i < 50; i += 2) {
         double vec0 = pss2[i] - pss2[i + 2];
         double vec1 = pss2[i + 1] - pss2[i + 3];
@@ -206,10 +200,10 @@ void draw() {
     edge[50].position = sf::Vector2f(pss2[50] - vec1 / dist * width / 2, pss2[51] + vec0 / dist * width / 2);
     edge[50].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad);
     edge[51].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, shad);
-    window.draw(edge);
+    get_window().draw(edge);
     circ.setRadius(width / 2);
     circ.setPosition(pss2[50] - width / 2, pss2[51] - width / 2);
-    window.draw(circ);
+    get_window().draw(circ);
 
     // drawing second arm arc
     sf::VertexArray edge2(sf::TriangleStrip, 52);
@@ -217,7 +211,7 @@ void draw() {
     sf::CircleShape circ2(width / 2);
     circ2.setFillColor(sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a));
     circ2.setPosition(pss2[0] - width / 2, pss2[1] - width / 2);
-    window.draw(circ2);
+    get_window().draw(circ2);
     for (int i = 0; i < 50; i += 2) {
         vec0 = pss2[i] - pss2[i + 2];
         vec1 = pss2[i + 1] - pss2[i + 3];
@@ -235,116 +229,37 @@ void draw() {
     edge2[50].position = sf::Vector2f(pss2[50] - vec1 / dist * width / 2, pss2[51] + vec0 / dist * width / 2);
     edge2[50].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a);
     edge2[51].color = sf::Color(paw_edge_r, paw_edge_g, paw_edge_b, paw_edge_a);
-    window.draw(edge2);
+    get_window().draw(edge2);
     circ2.setRadius(width / 2);
     circ2.setPosition(pss2[50] - width / 2, pss2[51] - width / 2);
-    window.draw(circ2);
+    get_window().draw(circ2);
 
     // drawing keypresses
-    bool left_key = false;
+    order.set(0, input::is_any_pressed(left_key_value));
+    order.set(1, input::is_any_pressed(right_key_value));
+    order.set(2, input::is_any_pressed(wave_key_value));
 
-    for (Json::Value &v : left_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            left_key = true;
-            break;
-        }
-    }
-
-    if (left_key) {
-        if (!left_key_state) {
-            key_state = 1;
-            left_key_state = true;
-        }
-    } else {
-        left_key_state = false;
-    }
-
-    bool right_key = false;
-
-    for (Json::Value &v : right_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            right_key = true;
-            break;
-        }
-    }
-
-    if (right_key) {
-        if (!right_key_state) {
-            key_state = 2;
-            right_key_state = true;
-        }
-    } else {
-        right_key_state = false;
-    }
-    
-    bool wave_key = false;
-
-    for (Json::Value &v : wave_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            wave_key = true;
-            break;
-        }
-    }
-
-    if (wave_key) {
-        if (!wave_key_state) {
-            key_state = 3;
-            wave_key_state = true;
-        }
-    } else {
-        wave_key_state = false;
-    }
-
-    if (!left_key_state && !right_key_state && !wave_key_state) {
-        key_state = 0;
-        window.draw(up);
-    }
-
-    if (key_state == 1) {
-        if ((clock() - std::max(timer_right_key, timer_wave_key)) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-            if (!is_left_handed) {
-                window.draw(left);
-            } else {
-                window.draw(right);
-            }
-            timer_left_key = clock();
-        } else {
-            window.draw(up);
-        }
-    } else if (key_state == 2) {
-        if ((clock() - std::max(timer_left_key, timer_wave_key)) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-            if (!is_left_handed) {
-                window.draw(right);
-            } else {
-                window.draw(left);
-            }
-            timer_right_key = clock();
-        } else {
-            window.draw(up);
-        }
-    } else if (key_state == 3) {
-        if ((clock() - std::max(timer_left_key, timer_right_key)) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-            window.draw(wave);
-            timer_wave_key = clock();
-        } else {
-            window.draw(up);
-        }
+    switch (order.current()) {
+    case 0:
+        get_window().draw(is_left_handed ? right : left);
+        break;
+    case 1:
+        get_window().draw(is_left_handed ? left : right);
+        break;
+    case 2:
+        get_window().draw(wave);
+        break;
+    default:
+        get_window().draw(up);
     }
 
     // drawing tablet
     if (!is_mouse) {
-        window.draw(device);
+        get_window().draw(device);
     }
     
     // draw smoke
-    bool is_smoke_key_pressed = false;
-
-    for (Json::Value &v : smoke_key_value) {
-        if (input::is_pressed(v.asInt())) {
-            is_smoke_key_pressed = true;
-            break;
-        }
-    }
+    bool is_smoke_key_pressed = input::is_any_pressed(smoke_key_value);
 
     if (is_enable_toggle_smoke) {
         previous_smoke_key_state = current_smoke_key_state;
@@ -361,7 +276,7 @@ void draw() {
     }
 
     if (is_toggle_smoke) {
-        window.draw(smoke);
+        get_window().draw(smoke);
     }
 }
 }; // namespace osu

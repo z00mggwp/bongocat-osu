@@ -57,19 +57,19 @@ bool init() {
 }
 
 void draw_4K() {
-    window.draw(bg);
+    get_window().draw(bg);
 
     int left_cnt = 0, right_cnt = 0;
     int left_sum = 0, right_sum = 0;
 
     for (int i = 0; i < 2; i++) {
         if (input::is_pressed(left_key_value_4K[i])) {
-            window.draw(left_4K[i]);
+            get_window().draw(left_4K[i]);
             left_cnt++;
             left_sum += i;
         }
         if (input::is_pressed(right_key_value_4K[i])) {
-            window.draw(right_4K[i]);
+            get_window().draw(right_4K[i]);
             right_cnt++;
             right_sum += i;
         }
@@ -77,47 +77,47 @@ void draw_4K() {
 
     // draw left hand
     if (left_cnt == 0) {
-        window.draw(left_handup);
+        get_window().draw(left_handup);
     } else {
         double avg = 1.0 * left_sum / left_cnt;
         if (avg == 0) {
-            window.draw(left_hand[0]);
+            get_window().draw(left_hand[0]);
         } else if (avg == 0.5) {
-            window.draw(left_hand[1]);
+            get_window().draw(left_hand[1]);
         } else {
-            window.draw(left_hand[2]);
+            get_window().draw(left_hand[2]);
         }
     }
 
     // draw right hand
     if (right_cnt == 0) {
-        window.draw(right_handup);
+        get_window().draw(right_handup);
     } else {
         double avg = 1.0 * right_sum / right_cnt;
         if (avg == 0) {
-            window.draw(right_hand[0]);
+            get_window().draw(right_hand[0]);
         } else if (avg == 0.5) {
-            window.draw(right_hand[1]);
+            get_window().draw(right_hand[1]);
         } else {
-            window.draw(right_hand[2]);
+            get_window().draw(right_hand[2]);
         }
     }
 }
 
 void draw_7K() {
-    window.draw(bg);
+    get_window().draw(bg);
 
     int left_cnt = 0, right_cnt = 0;
     int left_sum = 0, right_sum = 0;
 
     for (int i = 0; i < 4; i++) {
         if (input::is_pressed(left_key_value_7K[i])) {
-            window.draw(left_7K[i]);
+            get_window().draw(left_7K[i]);
             left_cnt++;
             left_sum += i;
         }
         if (input::is_pressed(right_key_value_7K[i])) {
-            window.draw(right_7K[i]);
+            get_window().draw(right_7K[i]);
             right_cnt++;
             right_sum += i;
         }
@@ -125,29 +125,29 @@ void draw_7K() {
 
     // draw left hand
     if (left_cnt == 0) {
-        window.draw(left_handup);
+        get_window().draw(left_handup);
     } else {
         double avg = 1.0 * left_sum / left_cnt;
         if (avg < 1.0) {
-            window.draw(left_hand[0]);
+            get_window().draw(left_hand[0]);
         } else if (avg <= 2.0) {
-            window.draw(left_hand[1]);
+            get_window().draw(left_hand[1]);
         } else {
-            window.draw(left_hand[2]);
+            get_window().draw(left_hand[2]);
         }
     }
 
     // draw right hand
     if (right_cnt == 0) {
-        window.draw(right_handup);
+        get_window().draw(right_handup);
     } else {
         double avg = 1.0 * right_sum / right_cnt;
         if (avg < 1.0) {
-            window.draw(right_hand[0]);
+            get_window().draw(right_hand[0]);
         } else if (avg <= 2.0) {
-            window.draw(right_hand[1]);
+            get_window().draw(right_hand[1]);
         } else {
-            window.draw(right_hand[2]);
+            get_window().draw(right_hand[2]);
         }
     }
 }

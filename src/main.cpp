@@ -1,10 +1,35 @@
 #include "header.hpp"
 
+#include <filesystem>
+
 #if !defined(__unix__) && !defined(__unix)
 #include <windows.h>
 #endif
 
-sf::RenderWindow window;
+// Not a global object: SFML has to be ready first, and the order of global objects is by chance.
+sf::RenderWindow &get_window() {
+    static sf::RenderWindow window;
+    return window;
+}
+
+// The pictures and config.json are next to the program, but a shortcut can start it elsewhere.
+void find_files() {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    if (fs::exists("img", error)) {
+        return;
+    }
+#if defined(__unix__) || defined(__unix)
+    fs::path folder = fs::read_symlink("/proc/self/exe", error).parent_path();
+#else
+    wchar_t path[MAX_PATH] = L"";
+    GetModuleFileNameW(NULL, path, MAX_PATH);
+    fs::path folder = fs::path(path).parent_path();
+#endif
+    if (fs::exists(folder / "img", error)) {
+        fs::current_path(folder, error);
+    }
+}
 
 #if defined(__unix__) || defined(__unix)
 int main(int argc, char ** argv) {
@@ -12,8 +37,9 @@ int main(int argc, char ** argv) {
 int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
 #endif
 
-    window.create(sf::VideoMode(WINDOW_WIDTH, WINDOW_HEIGHT), "Bongo Cat for osu!", sf::Style::Titlebar | sf::Style::Close);
-    window.setFramerateLimit(MAX_FRAMERATE);
+    find_files();
+    get_window().create(sf::VideoMode(WINDOW_WIDTH, WINDOW_HEIGHT), "Bongo Cat for osu!", sf::Style::Titlebar | sf::Style::Close);
+    get_window().setFramerateLimit(MAX_FRAMERATE);
 
     // loading configs
     while (!data::init()) {
@@ -28,12 +54,12 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
     bool is_reload = false;
     bool is_show_input_debug = false;
 
-    while (window.isOpen()) {
+    while (get_window().isOpen()) {
         sf::Event event;
-        while (window.pollEvent(event)) {
+        while (get_window().pollEvent(event)) {
             switch (event.type) {
             case sf::Event::Closed:
-                window.close();
+                get_window().close();
                 break;
 
             case sf::Event::KeyPressed:
@@ -43,6 +69,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                         while (!data::init()) {
                             continue;
                         }
+                        input::load_config();
                     }
                     is_reload = true;
                     break;
@@ -67,7 +94,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         int blue_value = rgb[2].asInt();
         int alpha_value = rgb.size() == 3 ? 255 : rgb[3].asInt();
 
-        window.clear(sf::Color(red_value, green_value, blue_value, alpha_value));
+        get_window().clear(sf::Color(red_value, green_value, blue_value, alpha_value));
         switch (mode) {
         case 1:
             osu::draw();
@@ -89,10 +116,11 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
             input::drawDebugPanel();
         }
 
-        window.display();
+        get_window().display();
     }
 
     input::cleanup();
+    data::cleanup();
     return 0;
 }
 

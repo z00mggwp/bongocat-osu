@@ -1,10 +1,37 @@
 # Description
 An osu! Bongo Cat overlay with smooth paw movement and simple skinning ability, written in C++. Originally created by [HamishDuncanson](https://github.com/HamishDuncanson).
 
-You can find how to configure the application in our [wiki](https://github.com/kuroni/bongocat-osu/wiki/Settings).
+**This is a fork.** The [original](https://github.com/kuroni/bongocat-osu) was archived in January 2026. [What has changed](CHANGELOG.md)
 
-Download the program [here](https://github.com/kuroni/bongocat-osu/releases).
+**[Download](https://github.com/z00mggwp/bongocat-osu/releases/latest)**: unpack the zip and start `bongo.exe`.
 
+## Settings
+
+Make a file `config.json` next to the program. It only needs what you want to change:
+
+```json
+{
+    "mode": 1,
+    "osu": { "key1": ["Z", "left click"], "key2": ["X", "right click"] }
+}
+```
+
+The modes are 1 osu!, 2 taiko, 3 catch, 4 mania and 5 custom. Click the window and press Ctrl + R after a change. The [wiki of the original](https://github.com/kuroni/bongocat-osu/wiki/Settings) explains all settings.
+
+For OBS, add a window or game capture and a chroma key, and set the background, for example `"decoration": {"rgb": [0, 255, 0]}`.
+
+### Keys
+
+| | |
+| --- | --- |
+| Letters and digits | `"W"`, `"7"` |
+| Arrows | `"left"`, `"up"`, `"right"`, `"down"` |
+| Others | `"space"`, `"enter"`, `"tab"`, `"shift"`, `"ctrl"`, `"alt"`, `"esc"`, `"backspace"`, `"caps lock"`, `"insert"`, `"delete"`, `"home"`, `"end"`, `"page up"`, `"page down"`, `"pause"`, `"F1"` to `"F15"` |
+| Characters | `";"` `"="` `","` `"-"` `"."` `"/"` `` "`" `` `"["` `"\\"` `"]"` `"'"` |
+| Number pad | `"num 0"` to `"num 9"`, `"num +"`, `"num -"`, `"num *"`, `"num /"`, `"num ."` |
+| Mouse | `"left click"`, `"right click"`, `"middle click"`, `"mouse4"`, `"mouse5"` |
+
+Walking with WASD, for example, is one paw with `"key1": ["W", "A", "S", "D"]`. Codes such as `87` work too.
 Hugs and kisses to [CSaratakij](https://github.com/CSaratakij) for creating the Linux port for this project!
 
 Any suggestion and/or collaboration, especially that relating to sprites, is welcomed! Thank you!
@@ -25,36 +52,14 @@ _Notice_: If you're using WINE on Linux, make sure that osu! and this applicatio
 ## For developers
 This project uses [SFML](https://www.sfml-dev.org/index.php) and [JsonCpp](https://github.com/open-source-parsers/jsoncpp). JsonCpp libraries are directly included in the source using the provided `amalgamation.py` from the developers.
 
-### Libraries and dependency
-
-#### Windows and MinGW
-To build the source, download the SFML libraries [here](https://www.sfml-dev.org/index.php), copy `Makefile.windows` to `Makefile`, then replace *`<SFML-folder>`* in `Makefile` with the desired folder.
-
-#### Linux
-You need to have these dependencies installed. Check with your package manager for the exact name of these dependencies on your distro:
-- g++
-- libxdo
-- sdl2
-- sfml
-- x11
-- xrandr
-
-Then, copy `Makefile.linux` to `Makefile`.
-
 ### Building and testing
-To build, run this command from the base directory:
+
+On Windows, CMake and Visual Studio are enough; SFML is downloaded and built in. On Linux, install SFML 2, libxdo, SDL 2 and Xrandr first (Debian and Ubuntu: `libsfml-dev libxdo-dev libsdl2-dev libxrandr-dev`).
 
 ```sh
-make
+cmake -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release
 ```
 
-To test the program, run this from the base directory:
-
-```sh
-make test
-```
-
-Alternatively, you can copy the newly-compiled `bin/bongo.exe` or `bin/bongo` into the base directory and execute it.
-
-If you have troubles compiling, it can be due to version mismatch between your compiler and SFML. See [#43](https://github.com/kuroni/bongocat-osu/issues/43) for more information.
-
+`tests/screen.sh` starts the program on a virtual screen, presses keys and compares the pictures.

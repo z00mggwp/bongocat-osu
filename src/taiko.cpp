@@ -4,11 +4,7 @@ namespace taiko {
 Json::Value rim_key_value[2], centre_key_value[2];
 sf::Sprite bg, up[2], rim[2], centre[2];
 
-int key_state[2] = {0, 0};
-bool rim_key_state[2] = {false, false};
-bool centre_key_state[2] = {false, false};
-double timer_rim_key[2] = {-1, -1};
-double timer_centre_key[2] = {-1, -1};
+keys::Order order[2] = {keys::Order(2), keys::Order(2)}; // rim, centre
 
 bool init() {
     // getting configs
@@ -54,60 +50,22 @@ bool init() {
 }
 
 void draw() {
-    window.draw(bg);
+    get_window().draw(bg);
 
     // 0 for left side, 1 for right side
     for (int i = 0; i < 2; i++) {
-        bool rim_key = false;
-        for (Json::Value &v : rim_key_value[i]) {
-            if (input::is_pressed(v.asInt())) {
-                rim_key = true;
-                break;
-            }
-        }
-        if (rim_key) {
-            if (!rim_key_state[i]) {
-                key_state[i] = 1;
-                rim_key_state[i] = true;
-            }
-        } else {
-            rim_key_state[i] = false;
-        }
+        order[i].set(0, input::is_any_pressed(rim_key_value[i]));
+        order[i].set(1, input::is_any_pressed(centre_key_value[i]));
 
-        bool centre_key = false;
-        for (Json::Value &v : centre_key_value[i]) {
-            if (input::is_pressed(v.asInt())) {
-                centre_key = true;
-                break;
-            }
-        }
-        if (centre_key) {
-            if (!centre_key_state[i]) {
-                key_state[i] = 2;
-                centre_key_state[i] = true;
-            }
-        } else {
-            centre_key_state[i] = false;
-        }
-
-        if (!rim_key_state[i] && !centre_key_state[i]) {
-            key_state[i] = 0;
-            window.draw(up[i]);
-        }
-        if (key_state[i] == 1) {
-            if ((clock() - timer_centre_key[i]) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-                window.draw(rim[i]);
-                timer_rim_key[i] = clock();
-            } else {
-                window.draw(up[i]);
-            }
-        } else if (key_state[i] == 2) {
-            if ((clock() - timer_rim_key[i]) / CLOCKS_PER_SEC > BONGO_KEYPRESS_THRESHOLD) {
-                window.draw(centre[i]);
-                timer_centre_key[i] = clock();
-            } else {
-                window.draw(up[i]);
-            }
+        switch (order[i].current()) {
+        case 0:
+            get_window().draw(rim[i]);
+            break;
+        case 1:
+            get_window().draw(centre[i]);
+            break;
+        default:
+            get_window().draw(up[i]);
         }
     }
 }
